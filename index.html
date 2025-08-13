@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>BIMLOGIQ Copilot</title>
+  <meta name="theme-color" content="#0ea5e9"/>
+  <link rel="manifest" href="manifest.webmanifest"/>
+  <link rel="icon" href="assets/icons/icon-192.svg" type="image/svg+xml"/>
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.svg"/>
+  <link rel="stylesheet" href="styles.css"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-white text-slate-800">
+  <div class="mx-auto max-w-7xl p-4 md:p-6">
+    <header class="flex items-center justify-between mb-4">
+      <div class="flex items-center gap-3">
+        <img src="assets/icons/icon-192.svg" class="w-10 h-10" alt="logo"/>
+        <div>
+          <h1 class="text-2xl font-bold">BIMLOGIQ Copilot</h1>
+          <p class="text-sm text-slate-500 -mt-1">Chat to generate Revit/Dynamo/Python code</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="aiStatus" class="badge">AI Mode: OFF</span>
+        <span class="badge">PWA Ready</span>
+        <button id="installBtn" class="btn bg-sky-600 text-white hover:bg-sky-700 hidden">Install App</button>
+        <button id="clearKeyBtn" class="btn bg-slate-100 hover:bg-slate-200">Clear Key</button>
+      </div>
+    </header>
+
+    
+    <!-- Login / API Key Screen -->
+    <div id="loginScreen" class="fixed inset-0 bg-white z-40 hidden">
+      <div class="mx-auto max-w-md p-6 mt-16 card bg-white">
+        <div class="flex items-center gap-3 mb-3">
+          <img src="assets/icons/icon-192.svg" class="w-10 h-10" alt="logo"/>
+          <div>
+            <h2 class="text-xl font-bold">Enter OpenAI API Key</h2>
+            <p class="text-sm text-slate-500 -mt-1">Your key is stored locally in this browser only.</p>
+          </div>
+        </div>
+        <label class="text-sm font-medium">API Key</label>
+        <input id="apiKeyInput" type="password" placeholder="sk-..." class="w-full rounded-lg border border-slate-300 p-3 mt-1 focus:outline-none focus:ring-2 focus:ring-sky-500"/>
+        <div id="keyError" class="text-sm text-red-600 mt-2 hidden"></div>
+        <div class="flex gap-2 mt-4">
+          <button id="saveKeyBtn" class="btn bg-sky-600 text-white hover:bg-sky-700">Save & Verify</button>
+          <button id="useMockBtn" class="btn bg-slate-100 hover:bg-slate-200">Use Mock Mode</button>
+        </div>
+        <p class="text-xs text-slate-500 mt-4">We call OpenAI directly from your browser. Keep your key private. You can clear it anytime from the header &raquo; “Clear Key”.</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <!-- Left Sidebar -->
+      <aside class="md:col-span-1 card p-4">
+        <h2 class="font-semibold mb-3">Quick Actions</h2>
+        <div>
+          <h3 class="text-sm font-semibold text-slate-600 mb-2">Common Tasks</h3>
+          <ul class="space-y-1 text-sm">
+            <li><a href="#" class="sidebar-link example" data-prompt="Create a 20ft x 30ft rectangular wall layout">Create Walls</a></li>
+            <li><a href="#" class="sidebar-link example" data-prompt="Create floors for levels 1-5 with 4000 sq ft each">Create Floors</a></li>
+          </ul>
+        </div>
+        <div class="mt-6">
+          <h3 class="text-sm font-semibold text-slate-600 mb-2">Example Prompts</h3>
+          <ul class="space-y-1 text-sm">
+            <li><a href="#" class="sidebar-link example" data-prompt="Add structural columns every 15 feet along the grid">“Add structural columns every 15 feet along the grid”</a></li>
+            <li><a href="#" class="sidebar-link example" data-prompt="Place doors and windows in the perimeter walls">“Place doors and windows in the perimeter walls”</a></li>
+            <li><a href="#" class="sidebar-link example" data-prompt="Generate a room schedule with area calculations">“Generate a room schedule with area calculations”</a></li>
+          </ul>
+        </div>
+
+        <div class="mt-6">
+          <h3 class="text-sm font-semibold text-slate-600 mb-2">Documentation</h3>
+          <p class="text-xs text-slate-600">Supported commands: wall creation, floor/ceiling, components, rooms/spaces, parameters.</p>
+          <ul class="mt-2 text-xs list-disc list-inside text-slate-600">
+            <li>Use specific dimensions when possible</li>
+            <li>Mention level/elevation references</li>
+            <li>Specify family types if needed</li>
+          </ul>
+        </div>
+      </aside>
+
+      <!-- Main Column -->
+      <main class="md:col-span-2 flex flex-col gap-4">
+        <section class="card p-4">
+          <h2 class="font-semibold mb-2">Natural Language Prompt</h2>
+          <p class="text-sm text-slate-600 mb-2">Describe what you want to create in Revit. Example: “Create a rectangular building with 4 walls, each 20 feet long and 10 feet high…”</p>
+          <div class="flex flex-col md:flex-row gap-2 mb-2">
+            <div class="flex gap-2">
+              <button class="mode btn bg-slate-100 hover:bg-slate-200 flex items-center gap-2" data-mode="revit">
+                <span>🧱</span><span>Revit API</span>
+              </button>
+              <button class="mode btn bg-slate-100 hover:bg-slate-200 flex items-center gap-2" data-mode="dynamo-node">
+                <span>🧩</span><span>Dynamo Nodes</span>
+              </button>
+              <button class="mode btn bg-slate-100 hover:bg-slate-200 flex items-center gap-2" data-mode="python">
+                <span>🐍</span><span>Python</span>
+              </button>
+            </div>
+            <div class="flex-1"></div>
+          </div>
+
+          <div class="flex gap-2">
+            <textarea id="prompt" rows="3" class="w-full rounded-lg border border-slate-200 p-3 focus:outline-none focus:ring-2 focus:ring-sky-500" placeholder="Type your request..."></textarea>
+            <button id="generate" class="btn bg-sky-600 text-white hover:bg-sky-700">Generate</button>
+          </div>
+        </section>
+
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="card p-4">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-semibold">Generated Code</h3>
+              <div>
+                <select id="codeLang" class="border rounded-md text-sm p-1">
+                  <option value="revit">Revit API</option>
+                  <option value="dynamo-node">Dynamo Nodes</option>
+                  <option value="python">Python</option>
+                </select>
+                <button id="copyBtn" class="btn bg-slate-900 text-white hover:bg-black ml-2">Copy</button>
+              </div>
+            </div>
+            <pre id="code" class="codebox"><code>// Waiting for prompt...</code></pre>
+          </div>
+
+          <div class="card p-4">
+            <h3 class="font-semibold mb-2">Action Preview</h3>
+            <div class="border border-dashed border-slate-200 rounded-lg h-60 flex items-center justify-center text-slate-500">
+              <div class="text-center">
+                <div class="text-4xl mb-1">📦</div>
+                <div class="text-sm">3D preview will appear here</div>
+                <div class="text-xs">Visual representation of generated elements</div>
+              </div>
+            </div>
+            <button id="executeBtn" class="btn bg-emerald-600 text-white hover:bg-emerald-700 w-full mt-4">Execute in Revit</button>
+          </div>
+        </section>
+      </main>
+
+      <!-- Right Spacer / Info -->
+      <aside class="md:col-span-1 card p-4">
+        <h2 class="font-semibold mb-2">Session</h2>
+        <div id="chatlog" class="space-y-2 text-sm max-h-[420px] overflow-auto"></div>
+        <button id="clearBtn" class="btn mt-3 bg-slate-100 hover:bg-slate-200 w-full">Clear Session</button>
+      </aside>
+    </div>
+
+    <footer class="text-center text-xs text-slate-400 mt-8">© BIMLOGIQ Copilot — PWA demo (offline-ready)</footer>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('service-worker.js');
+      });
+    }
+  </script>
+</body>
+</html>
